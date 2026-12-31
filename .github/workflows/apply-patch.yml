@@ -1,0 +1,41 @@
+name: apply-patch
+on:
+  workflow_dispatch:
+    inputs:
+      upstream:
+        required: true
+        type: string
+      branch:
+        required: true
+        type: string
+      message:
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - env:
+          UPSTREAM: ${{ inputs.upstream }}
+          BRANCH: ${{ inputs.branch }}
+          MESSAGE: ${{ inputs.message }}
+          ACTOR: ${{ github.actor }}
+          ACTOR_ID: ${{ github.actor_id }}
+        run: |
+          cp fix.patch /tmp/fix.patch
+          git remote add upstream "https://github.com/${UPSTREAM}.git"
+          git fetch upstream
+          DEFAULT=$(git ls-remote --symref upstream HEAD | sed -n 's#ref: refs/heads/\([^[:space:]]*\)[[:space:]]HEAD#\1#p')
+          echo "upstream default: $DEFAULT"
+          git checkout -B "$BRANCH" "upstream/$DEFAULT"
+          git apply /tmp/fix.patch
+          git config user.name "$ACTOR"
+          git config user.email "${ACTOR_ID}+${ACTOR}@users.noreply.github.com"
+          git add -A
+          git commit -m "$MESSAGE"
+          git push -f origin "HEAD:$BRANCH"
