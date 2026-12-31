@@ -1,0 +1,48 @@
+diff --git a/tests/test_encoding.py b/tests/test_encoding.py
+index 874e3a8..bf51e9a 100644
+--- a/tests/test_encoding.py
++++ b/tests/test_encoding.py
+@@ -80,6 +80,7 @@ class TestRequestEncoding:
+             == "utf-8"
+         )
+         assert http_content_type_encoding('text/html;charset="UTF-8"') == "utf-8"
++        assert http_content_type_encoding(r'text/html; charset="utf\-8"') == "utf-8"
+         assert (
+             http_content_type_encoding('text/html; Charset="ISO-8859-4"') == "iso8859-4"
+         )
+@@ -436,6 +437,13 @@ def norm_encoding(enc: str) -> str:
+ 
+ 
+ class TestHtmlConversion:
++    def test_escaped_quoted_charset(self):
++        header = r'text/html; charset="utf\-8"'
++        body = b'<meta charset=windows-1252><p>caf\xc3\xa9</p>'
++        encoding, decoded = html_to_unicode(header, body)
++        assert encoding == "utf-8"
++        assert "café" in decoded
++
+     def test_unicode_body(self):
+         unicode_string = "\u043a\u0438\u0440\u0438\u043b\u043b\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u0442\u0435\u043a\u0441\u0442"
+         original_string = unicode_string.encode("cp1251")
+diff --git a/w3lib/encoding.py b/w3lib/encoding.py
+index 04040c0..b289cc9 100644
+--- a/w3lib/encoding.py
++++ b/w3lib/encoding.py
+@@ -51,6 +51,8 @@ def _quoted_aware_charset(content_type: str) -> str | None:
+         label = match.group("quoted")
+         if label is None:
+             label = match.group("token")
++        else:
++            label = re.sub(r"\\(.)", r"\1", label)
+         if _ENCODING_LABEL_RE.fullmatch(label):
+             return resolve_encoding(label)
+     return None
+@@ -74,6 +76,8 @@ def http_content_type_encoding(content_type: str | None) -> str | None:
+             if content_type.find('"', 0, match.start()) < 0:
+                 return resolve_encoding(match.group(1) or match.group(2))
+             return _quoted_aware_charset(content_type)
++        if '"' in content_type:
++            return _quoted_aware_charset(content_type)
+ 
+     return None
+ 
