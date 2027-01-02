@@ -4,38 +4,34 @@ on:
     inputs:
       upstream:
         required: true
-        type: string
+      base:
+        required: true
       branch:
         required: true
-        type: string
       message:
         required: true
-        type: string
-permissions:
-  contents: write
 jobs:
   apply:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - env:
+      - name: Apply patch
+        env:
           UPSTREAM: ${{ inputs.upstream }}
+          BASE: ${{ inputs.base }}
           BRANCH: ${{ inputs.branch }}
           MESSAGE: ${{ inputs.message }}
-          ACTOR: ${{ github.actor }}
-          ACTOR_ID: ${{ github.actor_id }}
         run: |
           cp fix.patch /tmp/fix.patch
-          git remote add upstream "https://github.com/${UPSTREAM}.git"
-          git fetch upstream
-          DEFAULT=$(git ls-remote --symref upstream HEAD | sed -n 's#ref: refs/heads/\([^[:space:]]*\)[[:space:]]HEAD#\1#p')
-          echo "upstream default: $DEFAULT"
-          git checkout -B "$BRANCH" "upstream/$DEFAULT"
-          git apply /tmp/fix.patch
-          git config user.name "$ACTOR"
-          git config user.email "${ACTOR_ID}+${ACTOR}@users.noreply.github.com"
-          git add -A
-          git commit -m "$MESSAGE"
-          git push -f origin "HEAD:$BRANCH"
+          git config user.name "buddha2541"
+          git config user.email "buddha2541@users.noreply.github.com"
+          git remote add upstream "https://github.com/${UPSTREAM}.git" || git remote set-url upstream "https://github.com/${UPSTREAM}.git"
+          git fetch upstream "${BASE}"
+          git checkout -B "${BRANCH}" "upstream/${BASE}"
+          git apply --index /tmp/fix.patch || git apply --3way --index /tmp/fix.patch
+          git commit -m "${MESSAGE}"
+          git push -f origin "${BRANCH}"
